@@ -79,7 +79,7 @@ body.auth nav{display:none}body.auth main{margin:0;padding:0}.lgn{min-height:100
 .page,.panel{animation:fi .18s ease-out}@keyframes fi{from{opacity:0;transform:translateY(5px)}}
 cg-board piece.dragging{filter:drop-shadow(0 7px 6px #0006)}
 /* chhota laptop / tablet landscape: nav sirf icons */
-@media(min-width:901px) and (max-width:1240px),(min-width:640px) and (max-width:900px) and (orientation:landscape){
+@media(min-width:901px) and (max-width:1360px),(min-width:640px) and (max-width:900px) and (orientation:landscape){
  :root{--nav:68px;--panel:330px}nav{inset:0 auto 0 0;width:var(--nav);flex-direction:column;padding:14px 8px;border-right:1px solid var(--line);border-top:0;justify-content:flex-start;gap:3px}nav .logo{display:flex;font-size:0;padding:2px 10px 12px;gap:0}nav a.i.d{display:flex}nav a.i{flex:none;flex-direction:row;padding:11px 14px}nav a.i[aria-current]{background:var(--bg3)!important}nav a.i span,nav .syn span{display:none}nav .more{display:none!important}nav .syn{justify-content:center}main{margin-left:var(--nav);padding-bottom:0}}
 /* phone landscape: board baayein, panel daayein */
 @media(max-width:1000px) and (orientation:landscape) and (max-height:520px){
@@ -185,3 +185,18 @@ a.card.pz,a.card.les{display:flex;align-items:center;gap:13px;padding:13px}.pz .
 @media(min-width:901px){.panel>.ft .btn.ic2{flex:1 1 90px}.stage .say{font-size:1.03rem}}
 @media(max-width:900px) and (orientation:portrait),(max-width:639px){.matebar span{font-size:9vw}.stage.pg .panel>.bd{padding:9px 12px;gap:8px}.stage.pg .mv button{padding:6px 7px}}
 .cap piece.black{filter:drop-shadow(0 0 .6px #fff) drop-shadow(0 0 .6px #fff)}
+/* ---------- laptop aur bari screen: board poori height leta hai, players panel ke upar aur neeche ---------- */
+@media(min-width:901px) and (min-height:521px){
+ .stage{--b:min(calc(100dvh - 24px),calc(100vw - var(--nav) - 382px));grid-template-columns:14px var(--c,var(--b)) minmax(300px,580px);grid-template-rows:auto minmax(0,1fr) auto;gap:10px 8px;padding:12px 16px;justify-content:center;align-content:center}
+ .stage:has(.ev.off){grid-template-columns:var(--c,var(--b)) minmax(300px,580px)}.stage .ev.off{display:none}
+ .stage .bw{display:contents}.stage .ev{grid-column:1;grid-row:1/4}.stage .board{grid-column:2;grid-row:1/4}
+ .stage .panel,.stage .bw .pl{grid-column:3;margin-left:10px}.stage .panel{grid-row:1/4;height:var(--c,var(--b))}
+ .stage:has(.ev.off) .board{grid-column:1}.stage:has(.ev.off) .panel,.stage:has(.ev.off) .bw .pl{grid-column:2}
+ .stage.pg .panel{grid-row:2;height:auto}
+ .stage .bw .pl{height:58px;padding:0 12px;background:var(--bg2);border:1px solid var(--line);border-radius:14px}.stage #ptop{grid-row:1}.stage #pbot{grid-row:3}
+ .stage.pg .av{width:40px;height:40px;border-radius:11px}.stage .clk{font-size:1.45rem;padding:3px 14px}
+ .stage .panel>.ft .btn.ic{flex:1 1 60px;flex-direction:column;gap:2px;min-height:56px;font-size:.78rem;font-weight:600;padding:6px 2px;width:auto}.stage .panel>.ft .btn .cp{display:block}
+ .stage .panel>.ft .btn.ic2{flex:1 1 60px;flex-direction:column;gap:2px;min-height:56px;font-size:.78rem;padding:6px 2px}
+ .stage .panel>.ft .wide{flex:1 1 100%}}
+@media(min-width:1400px){.page{max-width:1240px}}
+@media(min-width:1800px){.page{max-width:1400px}}
