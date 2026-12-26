@@ -72,6 +72,7 @@ export class Board{
       const an=st.animation.enabled;st.animation.enabled=false;cg.move(k,t);st.animation.enabled=an;this.dragged=1;this.after(k,t)});
     on('pointercancel',()=>{clear();cg.selectSquare(null)})}
   spot(sq,cls,delay=0,txt=''){const i=document.createElement('i');i.className=cls;let x=sq.charCodeAt(0)-97,y=8-sq[1];if(this.orient=='black'){x=7-x;y=7-y}i.style.cssText=`left:${x*12.5}%;top:${y*12.5}%;animation-delay:${delay|0}ms`;i.dataset.sq=sq;if(txt)i.innerHTML=`<b>${txt}</b>`;this.fx.append(i);return i}
+  glow(){if(!calm()){this.el.classList.remove('won');void this.el.offsetWidth;this.el.classList.add('won')}}
   badge(sq,q,sym){if(sym)this.spot(sq,'badge b-'+q,speed(),sym).classList.toggle('edge',(this.orient=='white'?sq[0]=='h':sq[0]=='a'))}
   arrows(a,force){this.cg.setAutoShapes(force||S.set.arrows?a:a.filter(x=>!x.dest))}
   // Arrow mode: ungli ya mouse se teer kheenchna, pieces nahi hilte
