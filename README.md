@@ -1,4 +1,4 @@
-# Baazi: chess practice app (v2)
+# Baazi: chess practice app (v3)
 
 PWA + 3 chhoti Vercel functions + MongoDB. Sirf aik user, jis ka username aur password env mein hai.
 
@@ -43,7 +43,14 @@ Session httpOnly cookie mein hai (180 din). 8 ghalat koshishon par 15 minute ki 
 - `public/js/sync.js`, `merge.js`, `store.js`: sync aur data
 - `public/js/content.js` (Roman Urdu) aur `content-en.js` (English, isi tarteeb se)
 - UI ke alfaaz: `T('Roman Urdu','English')`
-- JS/CSS badlein to `public/sw.js` mein `baazi-2` ko `baazi-3` karein
+- JS/CSS badlein to `public/sw.js` mein `baazi-3` ko `baazi-4` karein
+
+## Board aur look
+- `public/js/board.js`: board, drag aur tap, check/checkmate effects, awaazein
+- Move ke 3 tareeqe (`S.set.input`): `click`, `drag`, `both`
+- `public/js/look.js`: board aur pieces ke chunao. Naya set: `public/pieces/NAAM/wP.svg` waghera, `css/pieces.css` mein 12 lines, aur `PIECES` mein naam
+- `public/js/avatar.js`: user aur bots ke avatars (code se bane SVG)
+- `public/js/ui.js`: icons (`P`) aur kaam ke hisaab se button icons (`BI`)
 
 ## Licences
-Stockfish.js 19 aur chessground GPLv3 hain: app publicly share karein to source code bhi GPLv3 ke tehat dein. chess.js: BSD-2. Puzzles, openings: Lichess CC0. Pieces: Colin M.L. Burnett. Font: Hanken Grotesk, OFL.
+Stockfish.js 19 aur chessground GPLv3 hain: app publicly share karein to source code bhi GPLv3 ke tehat dein. chess.js: BSD-2. Puzzles, openings: Lichess CC0. Pieces: `public/pieces/LICENSES.md`. Font: Hanken Grotesk, OFL.
