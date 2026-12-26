@@ -2,7 +2,7 @@ import {S,T,save,elo,mark,day} from './store.js';
 import {Chess,uci,toUci,arrow,snd,sndMove,color,confetti} from './board.js';
 import {$,$$,stage,page,actions,btn,ib,penBtn,penAct,say,sw,player,moves,scrollCur,caps,toast,esc} from './ui.js';
 import {BOTS} from './content.js';
-import {go,win,neg,evalPos,warm,stop} from './engine.js';
+import {go,win,neg,evalPos,warm,stop,think,verify} from './engine.js';
 import {judge,Q,opening,loadBook,bookNext,reason} from './coach.js';
 import {jump} from './puzzles.js';
 const pickBot=()=>{const r=S.rate.bot;return BOTS.reduce((a,b)=>Math.abs(b.r-r)<Math.abs(a.r-r)?b:a).id};
@@ -19,7 +19,7 @@ export function setup(){
     $$('[data-s]').forEach(e=>e.onchange=()=>{S.set[e.dataset.s]=e.checked;save()})};draw()}
 async function botMove(bot,c,hist,cancelled){
   if(bot.r>=650&&hist.length<(bot.r>1800?12:bot.r>1000?8:4)){const n=bookNext(hist);if(n){const a=[...n].filter(x=>x[1]>=(hist.length<2?60:4));if(a.length){let t=a.reduce((s,x)=>s+x[1],0)*Math.random();for(const x of a)if((t-=x[1])<=0){try{return toUci(new Chess(c.fen()).move(x[0]))}catch{}}}}}
-  if(bot.full)return(await go(c.fen(),{movetime:900,cancelled}))?.best;if(bot.elo)return(await go(c.fen(),{elo:bot.elo,movetime:350,cancelled}))?.best;
+  if(bot.full)return(await go(c,{movetime:1500,cancelled}))?.best;if(bot.elo)return(await go(c,{elo:bot.elo,movetime:600,cancelled}))?.best;
   const all=c.moves({verbose:true});if(Math.random()<bot.rnd){const s=all.filter(m=>m.piece!='k'||m.captured||all.length<6);return toUci((s.length?s:all)[Math.random()*(s.length||all.length)|0])}
   const r=await go(c.fen(),{depth:bot.depth,multipv:12,cancelled});if(!r)return;const v=r.lines.map(l=>[l.pv[0],l.mate!==undefined?(l.mate>0?1500:-1500):Math.max(-1500,Math.min(1500,l.cp))]);const top=v[0]?.[1]??0;const w=v.map(x=>Math.exp(-(top-x[1])/bot.temp));let t=w.reduce((a,b)=>a+b,0)*Math.random();for(let i=0;i<v.length;i++)if((t-=w[i])<=0)return v[i][0];return r.best}
 const ft=ms=>{ms=Math.max(0,ms);const s=Math.ceil(ms/1000);return ms<1e4?(ms/1000).toFixed(1):`${s/60|0}:${String(s%60).padStart(2,'0')}`};
@@ -33,7 +33,7 @@ export function game(){
   const draw=(sh)=>{const h=c.history();st.b.set(c,{who:over||paused?undefined:color(me),last,shapes:sh||[]});clocks();$('#ml').innerHTML=moves(h,h.length);scrollCur($('#ml'));const o=opening(h);$('#op').textContent=o?`${o[1]} (${o[0]})`:''};
   const ev=(s,turn)=>{if(S.set.evalbar)st.setEv(turn=='w'?win(s):100-win(s))};
   const need=()=>L.coach||S.set.evalbar;
-  const analyse=()=>{if(!need()||over)return;const f=c.fen(),t=c.turn(),g=gen;pre=evalPos(c,{movetime:450,multipv:2,cancelled:()=>dead||g!=gen}).then(r=>{if(r&&!dead&&c.fen()==f)ev(r.lines[0],t);return r}).catch(()=>null)};
+  const analyse=()=>{if(!need()||over)return;const f=c.fen(),t=c.turn(),g=gen;pre=evalPos(c,{...think(17,1300),multipv:3,cancelled:()=>dead||g!=gen}).then(r=>{if(r&&!dead&&c.fen()==f)ev(r.lines[0],t);return r}).catch(()=>null)};
   function end(res,why){if(over)return;over=1;gen++;clearInterval(tm);const sc=res=='1/2'?.5:res==me?1:0;snd(sc==1?'win':sc?'end':'lose');if(sc==1&&!dead)confetti();const w=S.bots[L.bot]??={};w[sc==1?'w':sc?'d':'l']=(w[sc==1?'w':sc?'d':'l']||0)+1;let d=0;if(!L.un&&c.history().length>5)d=elo('bot',bot.r,sc,32);mark('g');
     const R=res=='1/2'?'1/2-1/2':res=='w'?'1-0':'0-1';const g={id:L.id||Date.now(),d:day(),bot:bot.n,r:bot.r,me,m:c.history(),res:R,sc,why};S.games.unshift(g);S.games.length=Math.min(S.games.length,150);S.live=null;save();
     if(!dead){draw();coach(sc==1?T(`Aap jeet gaye!`,`You won!`):sc?'Draw':T(`Is dafa haar`,`Lost this time`),`${why}.${d?` <span class="num">Rating ${d>0?'+':''}${d}.</span>`:''} ${T(`Ab review dekhein: seekhna wahin hota hai.`,`Now open the review: that is where the learning happens.`)}`,sc==1?'good':sc?'':'warn');foot()}}
@@ -43,15 +43,15 @@ export function game(){
     const w=Math.max(0,(L.t&&L.t[op]<3e4?150:550)-(Date.now()-t0));await new Promise(r=>setTimeout(r,w));if(dead||g!=gen||over||!u||u=='(none)')return;push(uci(u));if(check())return;draw();analyse()}
   async function user(m){if(over||paused||c.turn()!=me)return;const f=c.fen(),p=pre,g=++gen;push(m);draw();if(check())return;
     if(!L.coach){return reply()}
-    let before,after;try{before=await p;if(!before)before=await go(f,{movetime:450,multipv:2});after=await evalPos(c,{movetime:350})}catch{return reply()}if(dead||g!=gen||over)return;if(!before||!after)return reply();
-    const j=judge(f,m,before,after,c.history());ev(after.lines[0],c.turn());const[sy,nm]=Q[j.q];const bad=['mistake','blunder'].includes(j.q);const badge=()=>st.b.badge(m.to,j.q,sy);coach(`<span class="q-${j.q}">${j.san}${sy?' '+sy:''}</span> ${nm}`,esc(j.text),bad?'bad':j.q=='inaccuracy'?'warn':'');
+    let before,after;try{before=await p;if(!before)before=await go(f,{...think(16,1000),multipv:3});after=await evalPos(c,think(16,900))}catch{return reply()}if(dead||g!=gen||over)return;if(!before||!after)return reply();
+    let j=judge(f,m,before,after,c.history());if(['mistake','blunder'].includes(j.q)&&!after.over){coach('',T('Coach pakka kar raha hai…','The coach is double-checking…'));const v=await verify(null,new Chess(f),new Chess(c.fen())).catch(()=>null);if(dead||g!=gen||over)return;if(v){before=v.before;after={...v.after,deep:1};j=judge(f,m,before,after,c.history())}}ev(after.lines[0],c.turn());const[sy,nm]=Q[j.q];const bad=['mistake','blunder'].includes(j.q);const badge=()=>st.b.badge(m.to,j.q,sy);coach(`<span class="q-${j.q}">${j.san}${sy?' '+sy:''}</span> ${nm}`,esc(j.text),bad?'bad':j.q=='inaccuracy'?'warn':'');
     if(bad){paused=1;const ar=[];if(after.lines[0].pv[0])ar.push(arrow(after.lines[0].pv[0],'red'));draw(ar);badge();
       $('#cs').insertAdjacentHTML('beforeend',`<div class="row" style="margin-top:10px">${btn('retry',T(`Dobara koshish`,`Try again`),'p')}${btn('show',T(`Behtar move`,`Better move`))}${btn('go',T(`Aage khelein`,`Play on`))}</div>`);
       $('#cs').scrollIntoView({block:'nearest',behavior:'smooth'});actions($('#cs'),{retry(){back(1);coach(T(`Dobara sochein`,`Think again`),T(`Checks, captures, dhamkiyan. Phir dekhein ke aap ka kya be-sahara reh jata hai.`,`Checks, captures, threats. Then see what you leave undefended.`))},show(){const b=new Chess(f);const s=b.move(uci(j.best)).san;const r=reason(f,j.best);back(1,[arrow(j.best)]);coach(s,(r?r[0].toUpperCase()+r.slice(1)+'. ':'')+T(`Ab khud khelein.`,`Now play it yourself.`),'good')},go(){paused=0;tick=Date.now();$('#cs .row').remove();draw();reply()}})}
     else{badge();reply()}}
   function back(n,sh){scrollTo({top:0,behavior:'smooth'});gen++;paused=0;L.un=true;for(let i=0;i<n;i++)if(c.undo())L.m.pop();last=c.history({verbose:true}).at(-1);tick=Date.now();save();draw(sh);analyse()}
   let arm=0;actions(st.pf,{pen:penAct(st.b),flip:()=>{st.flip()},undo(){if(!c.history().length)return;const n=c.turn()==me?2:1;if(c.history().length<n)return;back(n);coach('',T(`Move wapas ho gaya.`,`Move taken back.`))},
-    async hint(){if(c.turn()!=me||paused)return;L.un=true;const f=c.fen();const r=await pre||await go(f,{movetime:500});if(dead||c.fen()!=f||!r)return;const u=r.lines[0].pv[0];const w=reason(f,u);draw([arrow(u)]);const hs=new Chess(f).move(uci(u)).san;coach(T(`Ishara: ${hs}`,`Hint: ${hs}`),(w?w[0].toUpperCase()+w.slice(1)+'.':T(`Engine ki pehli pasand.`,`The engine\u2019s first choice.`)),'good')},
+    async hint(){if(c.turn()!=me||paused)return;L.un=true;const f=c.fen();const r=await pre||await go(f,think(17,1200));if(dead||c.fen()!=f||!r)return;const u=r.lines[0].pv[0];const w=reason(f,u);draw([arrow(u)]);const hs=new Chess(f).move(uci(u)).san;coach(T(`Ishara: ${hs}`,`Hint: ${hs}`),(w?w[0].toUpperCase()+w.slice(1)+'.':T(`Engine ki pehli pasand.`,`The engine\u2019s first choice.`)),'good')},
     res(b){if(!arm){arm=1;b.textContent=T(`Pakka?`,`Sure?`);setTimeout(()=>{arm=0;if(!over&&b.isConnected)b.textContent='Resign'},2500)}else end(op,T(`Aap ne resign kiya`,`You resigned`))},
     new:()=>location.hash='play',rev(){jump.game=S.games[0];jump.auto=1;location.hash='review'}});
   if(L.t)tm=setInterval(()=>{const n=Date.now(),d=n-tick;tick=n;if(over||paused||!c.history().length)return;const t=c.turn();L.t[t]-=d;if(t==me&&L.t[t]<1e4&&L.t[t]>0&&Math.ceil(L.t[t]/1e3)!=Math.ceil((L.t[t]+d)/1e3))snd('low');if(L.t[t]<=0){L.t[t]=0;const o=t=='w'?'b':'w';end(o,T(`Waqt khatam`,`Out of time`))}else clocks()},100);
