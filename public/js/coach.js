@@ -15,7 +15,8 @@ const mat=(c,x)=>{let s=0;for(const r of c.board())for(const p of r)if(p)s+=(p.c
 // before: move se pehle ka analysis (chalne wale ke hisaab se). after: move ke baad (opponent ke hisaab se)
 export function judge(fen,mv,before,after,hist){
   const c=new Chess(fen),me=c.turn(),m=c.move(mv),b0=before.lines[0],a0=after.lines[0];
-  const wb=win(b0),wa=100-win(a0),loss=Math.max(0,wb-wa),best=b0?.pv[0],isBest=best==toUci(m)||c.isCheckmate();
+  // khela hua move pehli search mein bhi tha to usi search ka score lein: dono number ek hi gehrai ke hote hain
+  const inl=before.lines.find(l=>l.pv[0]==toUci(m));const wb=win(b0),wa=inl&&!after.over&&!after.deep?(win(inl)+100-win(a0))/2:100-win(a0),loss=Math.max(0,wb-wa),best=b0?.pv[0],isBest=best==toUci(m)||c.isCheckmate();
   let q=loss<2?'excellent':loss<5?'good':loss<10?'inaccuracy':loss<20?'mistake':'blunder';
   if(isBest)q='best';else if(hist&&loss<8&&isBook(hist))q='book';
   if((isBest||loss<1.5)&&wb<92&&wa>45&&!c.isGameOver()&&sac(c,m,me))q='brilliant';
