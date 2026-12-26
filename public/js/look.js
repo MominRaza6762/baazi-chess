@@ -1,0 +1,20 @@
+// Board, pieces, avatar aur khelne ke tareeqe ke chunao: Settings aur game ke andar wale panel dono yahi istemal karte hain
+import {S,T,save} from './store.js';
+import {snd} from './board.js';
+import {$,$$,ic,sw,esc} from './ui.js';
+import {USERS,userAv} from './avatar.js';
+export const PIECES=[['cburnett','Classic'],['merida','Merida'],['chessnut','Chessnut'],['celtic','Celtic'],['fantasy','Fantasy'],['spatial','Spatial'],['papercut','Papercut'],['mpchess','Modern'],['rhosgfx',T('Mitti','Clay')]];
+export const BOARDS=[['indigo','Indigo'],['wood',T('Lakri','Wood')],['green',T('Sabz','Green')],['grey','Grey'],['ajrak','Ajrak'],['ocean',T('Samandar','Ocean')],['purple',T('Jamni','Purple')],['walnut',T('Akhrot','Walnut')]];
+export const apply=()=>{const d=document.documentElement;d.dataset.theme=S.set.theme;d.dataset.board=S.set.board;d.dataset.pieces=S.set.pieces;$('meta[name=theme-color]').content=S.set.theme=='light'?'#eef1f7':'#121a33'};
+const tile=(k,v,t,inner,on)=>`<button class="tile" data-set="${k}" data-v="${v}" aria-pressed="${on}" aria-label="${esc(t)}">${inner}<span>${t}</span></button>`;
+export const boards=()=>`<div class="tiles">${BOARDS.map(([k,t])=>tile('board',k,t,`<i class="sq4" data-board="${k}"><b></b><b></b><b></b><b></b></i>`,S.set.board==k)).join('')}</div>`;
+export const pieces=()=>`<div class="tiles">${PIECES.map(([k,t])=>tile('pieces',k,t,`<i class="pc2" data-pieces="${k}"><piece class="knight white"></piece><piece class="queen black"></piece></i>`,S.set.pieces==k)).join('')}</div>`;
+export const inputs=()=>`<div class="tiles three">${[['click','tap',T('Dabayein','Tap')],['drag','grab',T('Kheenchein','Drag')],['both','both',T('Dono','Both')]].map(([k,i,t])=>tile('input',k,t,ic(i),S.set.input==k)).join('')}</div><p class="mut sm" id="inx">${inText()}</p>`;
+const inText=()=>({click:T('Piece dabayein, jahan ja sakta hai woh khane dikhenge, phir khana dabayein.','Tap a piece to see where it can go, then tap the square.'),drag:T('Piece pakar kar khane par chhorein. Qareeb chhorne par bhi sahi khane par baith jata hai.','Hold a piece and drop it on a square. Close is enough: it snaps to the legal square.'),both:T('Dabayein ya kheenchein, dono chalte hain.','Tap or drag, both work.')})[S.set.input];
+export const lift=()=>sw('lift',`${T('Drag mein piece bara dikhe','Enlarge piece while dragging')}<br><span class="mut sm">${T('Phone par ungli ke upar uthta hai taake chhupe nahi','On phones it floats above your finger so it stays visible')}</span>`,S.set.lift);
+export const avatars=()=>`<div class="avs">${USERS.map(k=>`<button class="av xl" data-set="avatar" data-v="${k}" aria-pressed="${S.set.avatar==k}" aria-label="Avatar ${k.slice(1)}">${userAv(k)}</button>`).join('')}</div>`;
+// Chunao par foran asar, poora page dobara banaye baghair
+export function bind(root,cb){root.addEventListener('click',e=>{const b=e.target.closest('[data-set]');if(!b)return;const k=b.dataset.set;S.set[k]=b.dataset.v;save();$$(`[data-set="${k}"]`,root).forEach(x=>x.setAttribute('aria-pressed',x==b));if(k=='input')$$('#inx',root).forEach(x=>x.textContent=inText());apply();snd('move');cb?.(k)});
+  root.addEventListener('change',e=>{const k=e.target.dataset?.s;if(!k)return;S.set[k]=e.target.checked;save();if(k=='sound'||k=='vib')snd('cap');cb?.(k)})}
+export function dialog(html,cls=''){const d=document.createElement('dialog');d.className='dlg '+cls;d.innerHTML=html;document.body.append(d);d.addEventListener('close',()=>d.remove());d.addEventListener('click',e=>{if(e.target==d||e.target.closest('[data-x]'))d.close()});d.showModal();return d}
+export function quick(){const d=dialog(`<div class="row sp"><h2>${T('Board aur khel','Board and play')}</h2><button class="btn ic" data-x aria-label="${T('Band karein','Close')}">${ic('close')}</button></div><h3>${T('Move kaise khelein','How to move')}</h3>${inputs()}<h3>Board</h3>${boards()}<h3>Pieces</h3>${pieces()}<div>${sw('sound',T('Awaaz','Sound'),S.set.sound)}${sw('arrows',T('Teer','Arrows'),S.set.arrows)}${sw('dots',T('Legal moves ke nishan','Show legal moves'),S.set.dots)}${lift()}</div>`);bind(d)}
