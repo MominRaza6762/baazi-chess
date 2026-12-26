@@ -27,15 +27,50 @@ export function confetti(){if(calm())return;const d=document.createElement('div'
 export class Board{
   constructor(el,o={}){this.el=el;this.o=o;el.innerHTML='<div></div>';
     this.cg=Chessground(el.firstChild,{orientation:o.flip||'white',coordinates:o.coords!==false&&S.set.coords,viewOnly:!!o.viewOnly,animation:{enabled:speed()>0,duration:speed()||1},highlight:{lastMove:true,check:true},
-      movable:{free:false,color:undefined,showDests:S.set.dots,events:{after:(a,b)=>this.after(a,b)}},premovable:{enabled:!!o.premove,showDests:S.set.dots},draggable:{showGhost:true,distance:3},drawable:{enabled:!o.viewOnly}});
+      movable:{free:false,color:undefined,showDests:S.set.dots,events:{after:(a,b)=>this.after(a,b)}},premovable:{enabled:!!o.premove,showDests:S.set.dots},draggable:{enabled:false},selectable:{enabled:true},drawable:{enabled:!o.viewOnly}});
     this.fx=document.createElement('div');this.fx.className='fx';this.fx.setAttribute('aria-hidden','true');el.append(this.fx);
+    if(!o.viewOnly)this.input();
     this.ro=new ResizeObserver(()=>this.cg.redrawAll());this.ro.observe(el)}
-  destroy(){this.ro.disconnect();this.cg.destroy();this.el.innerHTML=''}
+  destroy(){this.off?.abort();this.ro.disconnect();this.cg.destroy();this.el.innerHTML=''}
   // who: 'white' | 'black' | 'both' | undefined (kaun hila sakta hai)
   set(c,{who,last,shapes=[],squares}={}){this.c=c;const d=new Map();if(who)for(const m of c.moves({verbose:true}))d.set(m.from,[...(d.get(m.from)||[]),m.to]);
     this.who=who;this.cg.set({fen:c.fen(),turnColor:color(c.turn()),check:c.inCheck()?color(c.turn()):false,lastMove:last?[last.from,last.to]:undefined,movable:{color:who,dests:d},highlight:{custom:squares||new Map()}});this.arrows(shapes);
-    const k=last?last.from+last.to+c.fen():'';if(k!=this.lk){this.lk=k;this.fx.innerHTML='';if(last&&!this.o.viewOnly&&!calm()){const t=this.dragged?0:speed()*.75;if(last.captured)this.spot(last.to,'burst',t);else this.spot(last.to,'land',t);if(c.isCheckmate())for(const r of c.board())for(const p of r)if(p?.type=='k'&&p.color==c.turn())this.spot(p.square,'mate',t)}this.dragged=0}
+    const k=last?last.from+last.to+c.fen():'';if(k!=this.lk){this.lk=k;this.wipe();if(last&&!this.o.viewOnly&&!calm())this.effects(c,last);this.dragged=0}
     if(this.o.premove&&who==color(c.turn()))this.cg.playPremove()}
+  wipe(){this.fx.innerHTML='';for(const e of this.el.querySelectorAll('piece.gone'))e.classList.remove('gone')}
+  xy(sq){let x=sq.charCodeAt(0)-97,y=8-sq[1];if(this.orient=='black'){x=7-x;y=7-y}return[x,y]}
+  effects(c,m){const t=this.dragged?0:speed()*.8;
+    // sidhi chaal ka halka sa nishan, aur capture par tukre
+    if(!this.dragged){const[a,b]=this.xy(m.from),[x,y]=this.xy(m.to),n=Math.hypot(x-a,y-b),l=document.createElement('u');l.className='trail';l.style.cssText=`left:${(a+.5)*12.5}%;top:${(b+.5)*12.5}%;width:${n*12.5}%;transform:rotate(${Math.atan2(y-b,x-a)}rad);animation-duration:${speed()*2.2}ms`;this.fx.append(l)}
+    if(m.captured){const s=this.spot(m.to,'burst',t);s.innerHTML=Array.from({length:9},(_,i)=>`<s style="--a:${i*40+Math.random()*24|0}deg;--d:${70+Math.random()*60|0}%;animation-delay:${t|0}ms"></s>`).join('')}else this.spot(m.to,'land',t);
+    if(m.promotion)this.spot(m.to,'promoted',t);
+    if(c.inCheck())for(const r of c.board())for(const p of r)if(p?.type=='k'&&p.color==c.turn())this.king(p.square,color(p.color),c.isCheckmate(),t)}
+  // Check par king larazta hai, checkmate par gir jata hai
+  king(sq,col,mate,t){const el=[...this.el.querySelectorAll('cg-board piece')].find(e=>e.cgKey==sq);const s=this.spot(sq,mate?'mate':'chk',t);const p=document.createElement('piece');p.className='king '+col;p.style.animationDelay=t+'ms';s.append(p);el?.classList.add('gone');
+    if(mate){const b=document.createElement('div');b.className='matebar';b.style.animationDelay=t+350+'ms';b.innerHTML='<span>CHECKMATE</span>';this.fx.append(b);if(!calm()){this.el.classList.remove('shake');void this.el.offsetWidth;this.el.style.setProperty('--sd',t+'ms');this.el.classList.add('shake')}}
+    else setTimeout(()=>{if(s.isConnected){el?.classList.remove('gone');p.remove()}},t+620)}
+  // Khane se khana: dabana, kheenchna, ya dono (S.set.input). Kheenchte waqt piece ungli ke upar aata hai aur qareebi legal khane par baithta hai.
+  input(){const el=this.el,cg=this.cg,off=this.off=new AbortController,on=(t,f,o={})=>el.addEventListener(t,f,{capture:true,signal:off.signal,...o});let d=null;
+    const st=cg.state,box=()=>el.firstChild.getBoundingClientRect();
+    const at=(x,y)=>{const b=box();let i=(x-b.left)/b.width*8,j=(y-b.top)/b.height*8;return{i,j,in:i>=0&&j>=0&&i<8&&j<8}};
+    const name=(i,j)=>{if(this.orient=='black'){i=7-i;j=7-j}return'abcdefgh'[i]+(8-j)};
+    const mine=k=>{const p=st.pieces.get(k);return p&&(st.movable.color=='both'||st.movable.color==p.color)&&(p.color==st.turnColor||st.premovable.enabled)?p:null};
+    const dests=k=>{const p=st.pieces.get(k);return p.color==st.turnColor?st.movable.dests?.get(k)||[]:st.premovable.dests||[]};
+    const blockTap=e=>{if(S.set.input=='drag'&&e.target.closest('cg-board')&&!(e.button>0)){e.stopImmediatePropagation();if(e.cancelable)e.preventDefault()}};on('touchstart',blockTap,{passive:false});on('mousedown',blockTap);
+    const pick=k=>{if(st.selected!=k){const w=st.selectable.enabled;st.selectable.enabled=true;st.selected=undefined;cg.selectSquare(k);st.selectable.enabled=w}};
+    const clear=()=>{if(!d)return;d.f?.remove();d.g?.remove();el.querySelectorAll('piece.lifted').forEach(x=>x.classList.remove('lifted'));el.classList.remove('dragging');d=null};this.stopDrag=clear;
+    on('pointerdown',e=>{if(!e.isPrimary||e.button>0||!e.target.closest('cg-board')||this.ov)return;const p=at(e.clientX,e.clientY);if(!p.in)return;const k=name(p.i|0,p.j|0),pc=mine(k);if(!pc)return;d={k,pc,x:e.clientX,y:e.clientY,id:e.pointerId,touch:e.pointerType!='mouse'};if(S.set.input=='drag')pick(k);else if(S.set.input=='click')d=null});
+    const target=(x,y)=>{const p=at(x,y);if(p.i<-.6||p.j<-.6||p.i>8.6||p.j>8.6)return null;const i=Math.floor(p.i),j=Math.floor(p.j),raw=p.in?name(i,j):null;if(raw==d.k)return null;if(d.ds.includes(raw))return raw;
+      // chuk jane par sab se qareebi legal khana (touch par zyada narmi)
+      let best=null,bd=d.touch?.92:.62;for(const q of d.ds){const[a,b]=this.xy(q),z=Math.hypot(a+.5-p.i,b+.5-p.j);if(z<bd){bd=z;best=q}}return best};
+    const move=(x,y)=>{const b=box(),q=b.width/8,big=d.touch&&S.set.lift;d.f.style.transform=`translate(${x-b.left-q/2}px,${y-b.top-q/2-(big?q*1.05:0)}px) scale(${big?1.7:1.12})`;const t=target(x,y);if(t!=d.t){d.t=t;if(t){const[a,c]=this.xy(t);d.g.style.cssText=`--x:${a};--y:${c}`;d.g.className='aim'+(d.touch?' touch':'');if(d.touch)buzz(5)}else d.g.className='aim none'}};
+    on('pointermove',e=>{if(!d||e.pointerId!=d.id)return;if(!d.f){if(Math.hypot(e.clientX-d.x,e.clientY-d.y)<(d.touch?7:4))return;pick(d.k);d.ds=dests(d.k);
+        const pe=[...el.querySelectorAll('cg-board piece')].find(z=>z.cgKey==d.k);pe?.classList.add('lifted');d.g=document.createElement('div');d.g.className='aim none';d.g.innerHTML='<i></i><b></b><em></em>';el.append(d.g);d.f=document.createElement('div');d.f.className='float cg-wrap';d.f.innerHTML=`<piece class="${d.pc.role} ${d.pc.color}"></piece>`;el.append(d.f);el.classList.add('dragging');try{el.setPointerCapture(e.pointerId)}catch{}}
+      move(e.clientX,e.clientY)},{passive:true});
+    on('pointerup',e=>{if(!d||e.pointerId!=d.id)return;if(!d.f){if(S.set.input=='drag')cg.selectSquare(null);d=null;return}move(e.clientX,e.clientY);const{k,t,pc}=d;clear();cg.selectSquare(null);if(!t)return;
+      if(pc.color!=st.turnColor){st.premovable.dests=undefined;const w=st.selectable.enabled;st.selectable.enabled=true;cg.selectSquare(k);cg.selectSquare(t);st.selectable.enabled=w;return}
+      const an=st.animation.enabled;st.animation.enabled=false;cg.move(k,t);st.animation.enabled=an;this.dragged=1;this.after(k,t)});
+    on('pointercancel',()=>{clear();cg.selectSquare(null)})}
   spot(sq,cls,delay=0,txt=''){const i=document.createElement('i');i.className=cls;let x=sq.charCodeAt(0)-97,y=8-sq[1];if(this.orient=='black'){x=7-x;y=7-y}i.style.cssText=`left:${x*12.5}%;top:${y*12.5}%;animation-delay:${delay|0}ms`;i.dataset.sq=sq;if(txt)i.innerHTML=`<b>${txt}</b>`;this.fx.append(i);return i}
   badge(sq,q,sym){if(sym)this.spot(sq,'badge b-'+q,speed(),sym).classList.toggle('edge',(this.orient=='white'?sq[0]=='h':sq[0]=='a'))}
   arrows(a,force){this.cg.setAutoShapes(force||S.set.arrows?a:a.filter(x=>!x.dest))}
@@ -45,9 +80,9 @@ export class Board{
     const mk=(a,b)=>a==b?{orig:a,brush:'yellow'}:{orig:a,dest:b,brush:'yellow'},cur=()=>this.cg.state.drawable.shapes;let saved=[];
     o.onpointerdown=e=>{e.preventDefault();a=at(e);saved=[...cur()];try{o.setPointerCapture(e.pointerId)}catch{}};o.onpointermove=e=>{const b=a&&at(e);if(b)this.cg.setShapes([...saved,mk(a,b)])};
     o.onpointerup=e=>{const b=a&&at(e);if(b){const n=mk(a,b),h=saved.filter(s=>!(s.orig==n.orig&&s.dest==n.dest));this.cg.setShapes(h.length<saved.length?h:[...saved,n])}a=null};o.onpointercancel=()=>{a=null;this.cg.setShapes(saved)}}
-  flip(c){this.cg.set({orientation:c||(this.cg.state.orientation=='white'?'black':'white')});this.fx.innerHTML=''}
+  flip(c){this.stopDrag?.();this.cg.set({orientation:c||(this.cg.state.orientation=='white'?'black':'white')});this.wipe()}
   get orient(){return this.cg.state.orientation}
-  async after(a,b){const c=this.c,p=c.get(a);let pr;this.dragged=this.cg.state.stats.dragged;
+  async after(a,b){const c=this.c,p=c.get(a);let pr;
     if(p?.type=='p'&&/[18]/.test(b[1])){pr=S.set.autoq?'q':await this.promo(p.color);if(!pr)return this.set(c,{who:this.who})}
     this.o.onMove?.({from:a,to:b,promotion:pr})}
   promo(col){return new Promise(r=>{const d=document.createElement('div');d.className='promo';d.innerHTML='<div class="cg-wrap">'+['queen','rook','bishop','knight'].map(k=>`<button aria-label="${k}" data-k="${k=='knight'?'n':k[0]}"><piece class="${k} ${color(col)}"></piece></button>`).join('')+'</div>';
@@ -58,4 +93,9 @@ export const ring=(s,b='yellow')=>({orig:s,brush:b});
 export function mini(el,fen,flip,last){const c=new Chess(fen);const b=new Board(el,{viewOnly:true,coords:false,flip});b.set(c,{last});return b}
 const V={p:1,n:3,b:3,r:5,q:9};
 export function captured(c){const n={w:{p:8,n:2,b:2,r:2,q:1},b:{p:8,n:2,b:2,r:2,q:1}};let d=0;for(const r of c.board())for(const p of r)if(p&&p.type!='k'){n[p.color][p.type]--;d+=(p.color=='w'?1:-1)*V[p.type]}
-  const G={q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'};const s=x=>Object.keys(G).map(k=>G[k].repeat(Math.max(0,n[x][k]))).join('');return{w:s('b')+(d>0?`<i>+${d}</i>`:''),b:s('w')+(d<0?`<i>+${-d}</i>`:'')}}
+const s=x=>Object.keys(RN).filter(k=>k!='k').sort((a,b)=>V[a]-V[b]).map(k=>`<piece class="${color(x)} ${RN[k]}"></piece>`.repeat(Math.max(0,n[x][k]))).join('');return{w:s('b')+(d>0?`<i>+${d}</i>`:''),b:s('w')+(d<0?`<i>+${-d}</i>`:'')}}
+
+// Halki tasveer: poora board nahi, sirf HTML (list ke cards ke liye)
+const RN={p:'pawn',n:'knight',b:'bishop',r:'rook',q:'queen',k:'king'};
+export function thumb(fen,flip){const c=new Chess(fen);let h='';for(const r of c.board())for(const p of r)if(p){let x=p.square.charCodeAt(0)-97,y=8-p.square[1];if(flip){x=7-x;y=7-y}h+=`<piece class="${color(p.color)} ${RN[p.type]}" style="left:${x*12.5}%;top:${y*12.5}%"></piece>`}return`<span class="thumb cg-wrap" aria-hidden="true"><cg-board>${h}</cg-board></span>`}
+export function after(moves){const c=new Chess();for(const m of moves.split(' '))c.move(m);return c.fen()}

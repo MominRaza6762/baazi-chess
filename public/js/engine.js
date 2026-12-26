@@ -32,4 +32,4 @@ export const fmt=s=>s.mate!==undefined?(s.mate<0?'-':'')+'M'+Math.abs(s.mate):(s
 // position ka score us taraf ke hisaab se jis ki baari hai; khatam game bhi sambhalta hai
 export async function evalPos(c,o){if(c.isCheckmate())return{lines:[{mate:-0.5,pv:[]}],over:1};if(c.isGameOver())return{lines:[{cp:0,pv:[]}],over:1};return go(c,o)}
 // Move ko jaanchna: pehle aam gehrai par, aur agar ghalti lage to ilzaam se pehle dobara gehra check
-export async function verify(before,c0,c1,o){const d=think(20,2200);const b=await evalPos(c0,{...o,...d,multipv:2});if(!b)return null;const a=await evalPos(c1,{...o,...d});return a&&{before:b,after:a}}
+export async function verify(c0,c1,o){const d=think(20,2200);const b=await evalPos(c0,{...o,...d,multipv:2});if(!b)return null;const a=await evalPos(c1,{...o,...d});return a&&{before:b,after:a}}
