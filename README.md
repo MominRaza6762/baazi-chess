@@ -53,4 +53,4 @@ Session httpOnly cookie mein hai (180 din). 8 ghalat koshishon par 15 minute ki 
 - `public/js/ui.js`: icons (`P`) aur kaam ke hisaab se button icons (`BI`)
 
 ## Licences
-Stockfish.js 19 aur chessground GPLv3 hain: app publicly share karein to source code bhi GPLv3 ke tehat dein. chess.js: BSD-2. Puzzles, openings: Lichess CC0. Pieces: `public/pieces/LICENSES.md`. Font: Hanken Grotesk, OFL.
+Stockfish.js 19 aur chessground GPLv3 hain: app publicly share karein to source code bhi GPLv3 ke tehat dein. chess.js: BSD-2. Puzzles, openings: Lichess CC0. Pieces: `public/pieces/LICENSES.md`. Awaazein: Kenney Impact Sounds, CC0 (`public/sounds`). Font: Hanken Grotesk, OFL.
