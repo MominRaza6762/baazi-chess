@@ -1,4 +1,5 @@
 import {S,T} from './store.js';
+import {keepAwake} from './wake.js';
 import {Board,captured} from './board.js';
 export const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 export const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -19,7 +20,7 @@ export const say=(h,t,c='')=>`<div class="say ${c}" role="status">${h?`<b class=
 export const page=h=>{view().innerHTML=`<div class="page">${h}</div>`};
 // Board + panel wala screen
 export function stage({title,back,players,ev,board={},foot=''}){
-  document.body.classList.add('stg');view().innerHTML=`<div class="stage ${players?'pg':''}"><div class="bw">${players?'<div class="pl" id="ptop"></div>':''}<div class="ev ${ev?'':'off'}" id="ev" aria-hidden="true"><i style="height:50%;--w:50%"></i></div><div class="board" id="bd"></div>${players?'<div class="pl" id="pbot"></div>':''}</div>
+  document.body.classList.add('stg');keepAwake(true);view().innerHTML=`<div class="stage ${players?'pg':''}"><div class="bw">${players?'<div class="pl" id="ptop"></div>':''}<div class="ev ${ev?'':'off'}" id="ev" aria-hidden="true"><i style="height:50%;--w:50%"></i></div><div class="board" id="bd"></div>${players?'<div class="pl" id="pbot"></div>':''}</div>
   <section class="panel"><div class="hd">${back?`<a class="btn ic" href="#${back}" aria-label="${T(`Wapas`,`Back`)}" title="${T(`Wapas`,`Back`)}">${ic('back')}</a>`:''}<h2>${title}</h2><button class="btn ic" id="qk" aria-label="${T('Board ki settings','Board settings')}" title="${T('Board ki settings','Board settings')}">${ic('tune')}</button></div><div class="bd" id="pb"></div><div class="ft" id="pf">${foot}</div></section></div>`;
   $('#qk').onclick=()=>dispatchEvent(new Event('quick'));const b=new Board($('#bd'),board);$('#ev').classList.toggle('f',b.orient=='black');return{b,pb:$('#pb'),pf:$('#pf'),setEv(w){const i=$('#ev i');if(i){i.style.height=w+'%';i.style.setProperty('--w',w+'%')}},flip(){b.flip();$('#ev').classList.toggle('f',b.orient=='black')}}}
 export function actions(root,map){root.onclick=e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled&&map[b.dataset.a])map[b.dataset.a](b,e)}}

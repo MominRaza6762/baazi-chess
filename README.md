@@ -43,13 +43,14 @@ Session httpOnly cookie mein hai (180 din). 8 ghalat koshishon par 15 minute ki 
 - `public/js/sync.js`, `merge.js`, `store.js`: sync aur data
 - `public/js/content.js` (Roman Urdu) aur `content-en.js` (English, isi tarteeb se)
 - UI ke alfaaz: `T('Roman Urdu','English')`
-- JS/CSS badlein to `public/sw.js` mein `baazi-5` ko `baazi-6` karein
+- JS/CSS badlein to `public/sw.js` mein `baazi-6` ko `baazi-7` karein
 
 ## Board aur look
 - `public/js/board.js`: board, drag aur tap, check/checkmate effects, awaazein
 - Move ke 3 tareeqe (`S.set.input`): `click`, `drag`, `both`
 - `public/js/look.js`: board aur pieces ke chunao. Naya set: `public/pieces/NAAM/wP.svg` waghera, `css/pieces.css` mein 12 lines, aur `PIECES` mein naam
 - `public/js/avatar.js`: user aur bots ke avatars (code se bane SVG)
+- `public/js/wake.js`: board khula ho to screen on rakhna
 - `public/js/ui.js`: icons (`P`) aur kaam ke hisaab se button icons (`BI`)
 
 ## Licences
