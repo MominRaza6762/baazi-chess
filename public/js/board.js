@@ -1,6 +1,6 @@
 import {Chessground} from '../vendor/chessground.js';
 import {Chess,SQUARES} from '../vendor/chess.js';
-import {S} from './store.js';
+import {S,T} from './store.js';
 export {Chess};
 export const uci=u=>({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]});
 export const toUci=m=>m.from+m.to+(m.promotion||'');
@@ -51,11 +51,15 @@ export class Board{
     if(!this.dragged){const[a,b]=this.xy(m.from),[x,y]=this.xy(m.to),n=Math.hypot(x-a,y-b),l=document.createElement('u');l.className='trail';l.style.cssText=`left:${(a+.5)*12.5}%;top:${(b+.5)*12.5}%;width:${n*12.5}%;transform:rotate(${Math.atan2(y-b,x-a)}rad);animation-duration:${speed()*2.2}ms`;this.fx.append(l)}
     if(m.captured){const s=this.spot(m.to,'burst',t);s.innerHTML=Array.from({length:9},(_,i)=>`<s style="--a:${i*40+Math.random()*24|0}deg;--d:${70+Math.random()*60|0}%;animation-delay:${t|0}ms"></s>`).join('')}else this.spot(m.to,'land',t);
     if(m.promotion)this.spot(m.to,'promoted',t);
-    if(c.inCheck())for(const r of c.board())for(const p of r)if(p?.type=='k'&&p.color==c.turn())this.king(p.square,color(p.color),c.isCheckmate(),t)}
-  // Check par king larazta hai, checkmate par gir jata hai
-  king(sq,col,mate,t){const el=[...this.el.querySelectorAll('cg-board piece')].find(e=>e.cgKey==sq);const s=this.spot(sq,mate?'mate':'chk',t);const p=document.createElement('piece');p.className='king '+col;p.style.animationDelay=t+'ms';s.append(p);el?.classList.add('gone');
-    if(mate){const b=document.createElement('div');b.className='matebar';b.style.animationDelay=t+350+'ms';b.innerHTML='<span>CHECKMATE</span>';this.fx.append(b);if(!calm()){this.el.classList.remove('shake');void this.el.offsetWidth;this.el.style.setProperty('--sd',t+'ms');this.el.classList.add('shake')}}
-    else setTimeout(()=>{if(s.isConnected){el?.classList.remove('gone');p.remove()}},t+620)}
+    if(c.inCheck())for(const r of c.board())for(const p of r)if(p?.type=='k'&&p.color==c.turn())this.king(c,p.square,p.color,c.isCheckmate(),t)}
+  // Check: hamla karne wale piece se king tak roshni ki lakeer, aur king par halka sa jhatka.
+  // Checkmate: board madham, roshni sirf king par, king dheere se gir jata hai, phir naam wali patti.
+  king(c,sq,k,mate,t){const el=[...this.el.querySelectorAll('cg-board piece')].find(e=>e.cgKey==sq),[x,y]=this.xy(sq);
+    if(mate){const d=document.createElement('div');d.className='mdim';d.style.cssText=`--x:${(x+.5)*12.5}%;--y:${(y+.5)*12.5}%;animation-delay:${t}ms`;this.fx.append(d)}
+    for(const a of c.attackers(sq,k=='w'?'b':'w')){const[u,v]=this.xy(a),n=Math.hypot(x-u,y-v),b=document.createElement('u');b.className='beam'+(mate?' m':'');b.style.cssText=`left:${(u+.5)*12.5}%;top:${(v+.5)*12.5}%;width:${n*12.5}%;transform:rotate(${Math.atan2(y-v,x-u)}rad);animation-delay:${t}ms`;this.fx.append(b)}
+    const s=this.spot(sq,mate?'mate':'chk',t),p=document.createElement('piece');p.className='king '+color(k);p.style.animationDelay=t+(mate?170:120)+'ms';s.append(p);el?.classList.add('gone');
+    if(mate){const b=document.createElement('div');b.className='mban';b.style.animationDelay=t+750+'ms';b.innerHTML=`<div><b>Checkmate</b><span>${k=='w'?T('Black jeet gaya','Black wins'):T('White jeet gaya','White wins')}</span></div>`;this.fx.append(b)}
+    else setTimeout(()=>{if(s.isConnected){el?.classList.remove('gone');p.remove()}},t+660)}
   // Khane se khana: dabana, kheenchna, ya dono (S.set.input). Kheenchte waqt piece ungli ke upar aata hai aur qareebi legal khane par baithta hai.
   input(){const el=this.el,cg=this.cg,off=this.off=new AbortController,on=(t,f,o={})=>el.addEventListener(t,f,{capture:true,signal:off.signal,...o});let d=null;
     const st=cg.state,box=()=>el.firstChild.getBoundingClientRect();
@@ -94,7 +98,7 @@ export class Board{
   async after(a,b){const c=this.c,p=c.get(a);let pr;
     if(p?.type=='p'&&/[18]/.test(b[1])){pr=S.set.autoq?'q':await this.promo(p.color);if(!pr)return this.set(c,{who:this.who})}
     this.o.onMove?.({from:a,to:b,promotion:pr})}
-  promo(col){return new Promise(r=>{const d=document.createElement('div');d.className='promo';d.innerHTML='<div class="cg-wrap">'+['queen','rook','bishop','knight'].map(k=>`<button aria-label="${k}" data-k="${k=='knight'?'n':k[0]}"><piece class="${k} ${color(col)}"></piece></button>`).join('')+'</div>';
+  promo(col){return new Promise(r=>{const d=document.createElement('div');d.className='promo';const NM={queen:'Queen',rook:'Rook',bishop:'Bishop',knight:'Knight'};d.innerHTML=`<div class="pbox" role="group" aria-label="${T('Pawn kya bane?','Promote to')}"><b>${T('Pawn kya bane?','Promote to')}</b>${Object.keys(NM).map(k=>`<button aria-label="${NM[k]}" data-k="${k=='knight'?'n':k[0]}"><piece class="${k} ${color(col)}"></piece><span>${NM[k]}</span></button>`).join('')}</div>`;
     d.onclick=e=>{const k=e.target.closest('button')?.dataset.k;d.remove();r(k)};this.el.append(d);d.querySelector('button').focus()})}
 }
 export const arrow=(u,b='green')=>({orig:u.slice(0,2),dest:u.slice(2,4),brush:b});
