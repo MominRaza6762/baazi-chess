@@ -1,5 +1,5 @@
 const K='baazi-v1',KS='baazi-sync';
-export const def=()=>({epoch:0,setAt:0,liveAt:0,set:{lang:'ur',theme:'dark',board:'indigo',sound:true,vol:70,vib:true,anim:'normal',arrows:true,dots:true,coords:true,autoq:false,awake:true,coach:true,evalbar:true,eng:'normal',input:'both',lift:true,pieces:'cburnett',avatar:'a1',name:''},
+export const def=()=>({epoch:0,setAt:0,liveAt:0,set:{lang:'ur',theme:'dark',board:'indigo',sound:true,vol:70,vib:true,anim:'normal',arrows:true,dots:true,coords:true,autoq:false,awake:true,pzd:'auto',coach:true,evalbar:true,eng:'normal',input:'both',lift:true,pieces:'cburnett',avatar:'a1',name:''},
  rate:{puzzle:800,bot:800},hist:{puzzle:[],bot:[]},pz:{solved:{},n:0,ok:0},lv:{},rush:{'3':0,'5':0,'s':0},learn:{},days:{},games:[],mist:[],bots:{},live:null,coord:0,daily:{}});
 export let S=def();
 const deep=(a,b)=>{for(const k in b){if(a[k]&&typeof a[k]=='object'&&!Array.isArray(a[k])&&b[k]&&typeof b[k]=='object'&&!Array.isArray(b[k]))deep(a[k],b[k]);else a[k]=b[k]}return a};

@@ -4,12 +4,22 @@ import {$,stage,page,actions,btn,ic,link,say,toast,esc} from './ui.js';
 import {TACTICS,PLANETHEMES as TH} from './content.js';
 import {go,win,evalPos} from './engine.js';
 import {reason} from './coach.js';
+import {dialog} from './look.js';
 const mem={};
 export const LV=60,PER=20,lvRate=n=>400+(n-1)*40;
 export function bucket(r){r=Math.max(400,Math.min(3100,Math.floor(r/100)*100));return mem[r]??=fetch(`data/p/${r}.json`).then(x=>{if(!x.ok)throw 0;return x.json()}).catch(e=>{delete mem[r];throw new Error(T(`Puzzles load nahi hue. Internet check karein.`,`Puzzles did not load. Check your internet.`))})}
 export async function pick(r,theme,avoid={}){
   for(const d of[0,-100,100,-200,200,300,-300,400,-400,600,-500]){const x=r+d;if(x<400||x>=3200)continue;const b=(await bucket(x)).filter(p=>(!theme||(' '+p[4]+' ').includes(' '+theme+' '))&&!S.pz.solved[p[0]]&&!avoid[p[0]]&&Math.abs(p[3]-r)<700);if(b.length)return b[Math.random()*b.length|0]}
   const b=(await bucket(r));return b[Math.random()*b.length|0]}
+// Mushkil ka chunao: auto = apni rating ke mutabiq, warna sirf is had ke puzzles
+export const DIF=[['auto','Auto',0,0,T('Meri rating','My rating')],['easy',T('Aasan','Easy'),400,1000,'400 - 1000'],['medium',T('Darmiyana','Medium'),1000,1500,'1000 - 1500'],['hard',T('Mushkil','Hard'),1500,2000,'1500 - 2000'],['vhard',T('Bohot mushkil','Very hard'),2000,2500,'2000 - 2500'],['master','Master',2500,3200,'2500+']];
+const dif=()=>DIF.find(d=>d[0]==S.set.pzd)||DIF[0];
+const difs=()=>`<div class="dif">${DIF.map(([k,t,,,r],i)=>`<button data-dif="${k}" aria-pressed="${dif()[0]==k}"><i aria-hidden="true">${i?[1,2,3,4,5].map(n=>`<u class="${n<=i?'f':''}" style="height:${3+n*2.7}px"></u>`).join(''):ic('target')}</i>${t}<span class="num">${r}</span></button>`).join('')}</div>`;
+const setDif=k=>{S.set.pzd=k;save()};
+export async function pickDif(theme,seen={}){const[k,,lo,hi]=dif();if(k=='auto')return pick(S.rate.puzzle+(theme?0:Math.random()*160-80|0),theme,seen);
+  const bs=[];for(let r=lo;r<hi;r+=100)bs.push(r);bs.sort(()=>Math.random()-.5);
+  for(const pass of[0,1])for(const r of bs){const b=(await bucket(r)).filter(p=>(!theme||(' '+p[4]+' ').includes(' '+theme+' '))&&(pass||!S.pz.solved[p[0]]&&!seen[p[0]]));if(b.length)return b[Math.random()*b.length|0]}
+  toast(T('Is mushkil par yeh theme nahi mila, qareebi puzzle diya hai.','No puzzle of this theme at that level, so here is a close one.'));return pick((lo+hi)/2|0,theme,seen)}
 export async function level(n){const lo=lvRate(n),b=(await bucket(lo)).filter(p=>p[3]>=lo&&p[3]<lo+40);const st=Math.max(1,Math.floor(b.length/PER));const o=[];for(let i=0;i<PER&&i*st<b.length;i++)o.push(b[i*st]);return o}
 export async function dailyPz(){const n=daynum(),r=1000+(n*7%5)*100,b=await bucket(r);return b[(n*7919)%b.length]}
 const tnames=p=>p[4].split(' ').filter(t=>TH[t]&&!['opening','middlegame','endgame'].includes(t)).map(t=>TH[t]);
@@ -33,16 +43,16 @@ export function run(st,p,{done,onEnd,quick,note}={}){
     fen:()=>c.fen(),kill(){dead=true;b.o.onMove=null}}}
 const note=(p,ok)=>{S.pz.n++;if(ok){S.pz.ok++;S.pz.solved[p[0]]=1}mark('p')};
 // Lagataar puzzles (rated, theme, level, lesson)
-export function trainer({title,back,next,rated,head,onResult,onStop}){
+export function trainer({title,back,next,rated,head,onResult,onStop,dif:hasDif}){
   const st=stage({title,back});let r,p,dead=false,seq=0,ses=[],run0=0;
   st.pb.innerHTML='<div id="pz-head"></div><div id="pz-say"></div>';
-  const H=x=>$('#pz-head').innerHTML=(head?head(p):`<div class="phd"><div><div class="big num">${S.rate.puzzle}</div><span class="mut sm">${T(`Aap ki puzzle rating`,`Your puzzle rating`)}</span></div><div class="ends"><span class="tag num">${ic('target')}Puzzle ${p[3]}</span>${run0>1?`<span class="tag num hot">${ic('flame')}${run0}</span>`:''}</div></div>${ses.length?`<div class="dots">${ses.slice(-14).map(x=>`<i class="${x?'y':'n'}"></i>`).join('')}</div>`:''}`);
+  const H=x=>$('#pz-head').innerHTML=(head?head(p):`<div class="phd"><div><div class="big num">${S.rate.puzzle}</div><span class="mut sm">${T(`Aap ki puzzle rating`,`Your puzzle rating`)}</span></div><div class="ends">${hasDif?`<button class="tag" data-a="dif" aria-label="${T('Mushkil badlein','Change difficulty')}">${ic('tune')}${dif()[1]}</button>`:''}<span class="tag num">${ic('target')}Puzzle ${p[3]}</span>${run0>1?`<span class="tag num hot">${ic('flame')}${run0}</span>`:''}</div></div>${ses.length?`<div class="dots">${ses.slice(-14).map(x=>`<i class="${x?'y':'n'}"></i>`).join('')}</div>`:''}`);
   async function load(){r?.kill();const me=++seq;st.pf.innerHTML='';try{p=await next()}catch(e){$('#pz-say').innerHTML=say(T(`Masla`,`Problem`),esc(e.message),'bad')+'<br>'+btn('n',T(`Dobara koshish`,`Try again`),'p');return}
     if(dead||me!=seq)return;if(!p){onStop?.(st);return}
     H();let diff=0;st.pf.innerHTML=btn('h',T(`Ishara`,`Hint`))+btn('s',T(`Hal dikhao`,`Show solution`));
     r=run(st,p,{done(ok){ses.push(ok);run0=ok?run0+1:0;note(p,ok);if(rated)diff=elo('puzzle',p[3],ok?1:0,24);save();onResult?.(p,ok)},
       onEnd(ok){H();$('#pz-say').innerHTML=say(ok?T(`Hal ho gaya!`,`Solved!`):T(`Is se seekhein`,`Learn from this`),(rated?`<span class="num">Rating ${diff>=0?'+':''}${diff}</span><br>`:'')+r.explain(),ok?'good':'warn');st.pf.innerHTML=btn('a','Analyse')+btn('n',T(`Agla puzzle`,`Next puzzle`),'p');$('[data-a=n]').focus({preventScroll:true})}})}
-  actions(st.pb,{n:load});actions(st.pf,{h:()=>r.hint(),s:()=>r.solve(),n:load,a:()=>{const f=new Chess(p[1]);f.move(uci(p[2].split(' ')[0]));sessionFen(f.fen())}});load();
+  actions(st.pb,{n:load,dif(){const d=dialog(`<div class="row sp"><h2>${T('Puzzles kitne mushkil hon?','How hard should puzzles be?')}</h2><button class="btn ic" data-x aria-label="${T('Band karein','Close')}">${ic('close')}</button></div>${difs()}`);d.addEventListener('click',e=>{const b=e.target.closest('[data-dif]');if(!b)return;const n=b.dataset.dif!=dif()[0];setDif(b.dataset.dif);d.close();if(n)load()})}});actions(st.pf,{h:()=>r.hint(),s:()=>r.solve(),n:load,a:()=>{const f=new Chess(p[1]);f.move(uci(p[2].split(' ')[0]));sessionFen(f.fen())}});load();
   return()=>{dead=true;r?.kill();st.b.destroy()}}
 export const jump={};export const sessionFen=f=>{jump.fen=f;location.hash='analysis'};
 export function hub(){
@@ -51,8 +61,10 @@ export function hub(){
   const G=[['star',T('Mate karna','Checkmates'),/mate/],['sword','Tactics',/^(hanging|fork|pin|skewer|discovered|double|deflection|attraction|capturing|trapped|sacrifice|intermezzo|promotion|quiet|defensive|xray|zugzwang|interference|clearance|advancedpawn)/],['target',T('Hamla aur marhalay','Attack and phases'),/^(exposed|kingside|queenside|opening$|middlegame|endgame$)/],['crown','Endgame',/.+endgame$/]];
   page(`<div class="row sp"><h1>Puzzles</h1><span class="mut num">${T(`${solved} hal kiye, ${acc}% sahi`,`${solved} solved, ${acc}% correct`)}</span></div>
   <a class="prate" href="#rated"><span><span class="sm">${T('Aap ki puzzle rating','Your puzzle rating')}</span><b class="num">${S.rate.puzzle}</b></span><span class="btn p">${ic('play')}${T('Hal karein','Solve')}</span></a>
+  <section class="col"><h2 class="hi">${ic('tune')}${T('Puzzles kitne mushkil hon?','How hard should puzzles be?')}</h2>${difs()}</section>
   <div class="grid pzg">${C('levels','steps','Levels',`${cur}/${LV}`,T(`Har level mein ${PER} puzzles, qadam ba qadam mushkil.`,`${PER} puzzles per level, getting harder step by step.`),150)}${C('daily','cal',T(`Aaj ka puzzle`,`Daily puzzle`),S.daily[day()]===undefined?T(`Naya`,`New`):S.daily[day()]?ic('check'):ic('close'),T(`Roz ek khaas puzzle.`,`One special puzzle every day.`),40)}${C('rush','bolt','Puzzle Rush',Math.max(...Object.values(S.rush)),T('Waqt ke khilaf, teen ghaltiyon tak','Against the clock, three mistakes allowed'),12)}${C('mistakes','retry',T(`Meri ghaltiyan`,`My mistakes`),S.mist.length,T(`Aap ki apni games se bane puzzles.`,`Puzzles made from your own games.`),280)}</div>
-  ${G.map(([i,t,re])=>`<section class="col"><h2 class="hi">${ic(i)}${t}</h2><div class="chips">${Object.entries(TH).filter(([k])=>re.test(k)).map(([k,t])=>`<a href="#theme-${k}">${t}</a>`).join('')}</div></section>`).join('')}`)}
+  ${G.map(([i,t,re])=>`<section class="col"><h2 class="hi">${ic(i)}${t}</h2><div class="chips">${Object.entries(TH).filter(([k])=>re.test(k)).map(([k,t])=>`<a href="#theme-${k}">${t}</a>`).join('')}</div></section>`).join('')}`);
+  $('.dif').onclick=e=>{const b=e.target.closest('[data-dif]');if(!b)return;setDif(b.dataset.dif);snd('move');document.querySelectorAll('.dif button').forEach(x=>x.setAttribute('aria-pressed',x==b))}}
 export const lvDone=n=>Object.values(S.lv[n]||{}).filter(x=>x).length;
 const start=()=>Math.max(1,Math.min(LV,Math.floor((S.rate.puzzle-600)/40)+1));
 export function curLv(){let n=1;while(n<LV&&lvDone(n)>=14)n++;return Math.max(n,1)}
@@ -65,8 +77,8 @@ export function levelView(n){n=Math.max(1,Math.min(LV,n));if(!open(n)){location.
     onResult(p,ok){const s=S.lv[n]??={};s[p[0]]=Math.max(s[p[0]]||0,ok?1:0);save()},
     onStop(st){const d=lvDone(n),w=d>=14;if(w){snd('win');confetti()}$('#pz-head').innerHTML=`<div class="big num">${d}/20</div>`;$('#pz-say').innerHTML=say(w?T(`Level paar!`,`Level cleared!`):T(`Thora aur`,`Almost there`),w?T(`Agla level khul gaya.`,`The next level is open.`):T(`14 sahi chahiye. Ghalat walay dobara karein.`,`You need 14 correct. Retry the ones you missed.`),w?'good':'warn');st.pf.innerHTML=(w&&n<LV?`<a class="btn p" href="#level-${n+1}">Level ${n+1}</a>`:'<button class="btn p" data-a="r">'+T(`Ghalat dobara`,`Retry missed`)+'</button>')+link('levels','steps',T(`Saare levels`,`All levels`));
       const f=st.pf.onclick;st.pf.onclick=e=>{if(e.target.closest('[data-a=r]')){const s=S.lv[n];for(const k in s)if(!s[k])delete s[k];save();dispatchEvent(new Event('hashchange'))}else f(e)}}})}
-export const ratedView=()=>trainer({title:'Rated puzzles',back:'puzzles',rated:1,next:()=>pick(S.rate.puzzle+(Math.random()*160-80)|0)});
-export const themeView=k=>TH[k]?trainer({title:TH[k],back:'puzzles',rated:1,next:()=>pick(S.rate.puzzle,k)}):(location.hash='puzzles');
+export const ratedView=()=>trainer({title:'Rated puzzles',back:'puzzles',rated:1,dif:1,next:()=>pickDif()});
+export const themeView=k=>TH[k]?trainer({title:TH[k],back:'puzzles',rated:1,dif:1,next:()=>pickDif(k)}):(location.hash='puzzles');
 export function dailyView(){let done=0;return trainer({title:T(`Aaj ka puzzle`,`Daily puzzle`),back:'puzzles',next:async()=>done++?null:dailyPz(),head:p=>`<div class="row sp"><b>${new Date().toLocaleDateString('en-GB',{day:'numeric',month:'long'})}</b><span class="tag num">Puzzle ${p[3]}</span></div>`,
   onResult(p,ok){S.daily[day()]??=ok?1:0;save()},onStop(st){$('#pz-say').innerHTML=say(T(`Kal phir!`,`See you tomorrow!`),T(`Aaj ka khaas puzzle ho gaya. Mazeed practice jari rakhein.`,`Today\u2019s puzzle is done. Keep practising.`),'good');st.pf.innerHTML='<a class="btn p" href="#rated">Rated puzzles</a>'}})}
 export function mistakesView(){if(!S.mist.length){page(`<h1>${T(`Meri ghaltiyan`,`My mistakes`)}</h1><div class="card col"><p>${T(`Abhi khali hai. Bot ke saath game khelein aur Game Review chalayein: aap ki har bari ghalti yahan puzzle ban jayegi.`,`Empty for now. Play a bot and run Game Review: every big mistake becomes a puzzle here.`)}</p><div><a class="btn p" href="#play">${T(`Game khelein`,`Play a game`)}</a></div></div>`);return}
